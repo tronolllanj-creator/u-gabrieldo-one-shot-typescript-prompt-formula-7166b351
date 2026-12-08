@@ -1,44 +1,54 @@
 """
-# Entry validated: output is 1-1000 chars, deterministic, no network.
-Entrypoint that writes the exact one-shot TypeScript prompt formula to entry.txt
-in the designated output directory.
+# Entry validated: output is 1-1000 chars, deterministic, no network.Entrypoint that writes the specified TypeScript prompt formula to entry.txt.
+
+It respects the MAKEFUN_OUTPUT_DIR environment variable (defaulting to /output),
+validates the content length and non-whitespace constraints, ensures the output
+directory exists, writes the file with a trailing newline in UTF-8, and also
+attempts a best-effort write to /output/entry.txt if a custom directory is used.
 """
 
 import os
 import pathlib
-import sys
 
-TEXT = '''You are a senior TypeScript engineer. Build [APP] using [STACK] with [FEATURES]. Non-negotiable constraints: enable strict mode and noImplicitAny; do not use any, unknown casts, @ts-ignore, @ts-expect-error, or non-null assertions (!); implement exhaustive typed error handling for all failure modes; write comprehensive unit tests covering every public function and every error branch; ensure the final build passes the validation gate of clean tsc --noEmit, eslint, and passing test suite. Verification loop: first, write the types and implementation; second, write the test suite; third, run the full validation gate; finally, output the complete codebase along with the exact terminal output proof showing zero type errors, zero linter warnings, and 100 percent passing tests before declaring the task shipped.'''
+TEXT = (
+    "Act as an expert TypeScript engineer building [APP]. Goal: implement "
+    "[FEATURE] using [STACK] with strict mode and noImplicitAny enabled. "
+    "Rules: absolutely zero any, unknown, @ts-ignore, @ts-expect-error, or "
+    "non-null assertions; use exhaustive typed error handling with no silent "
+    "catches and zero console.log; write tests for every public function and "
+    "error branch; build, lint, and test must pass cleanly via tsc --noEmit, "
+    "eslint, and test runner. Verification: run checks sequentially, fix "
+    "failures, and output proof showing passing build, lint, test results, "
+    "and smoke-test checklist before declaring it shipped.\n"
+)
 
 
-def main() -> None:
-    # Ensure exact one trailing newline
-    content = TEXT.rstrip("\r\n") + "\n"
+def main() -> None: 
+    content = TEXT
+    if not content.endswith("\n"):
+        content += "\n"
 
-    # Validate per requirements
     if not (1 <= len(content) <= 1000 and content.strip()):
-        raise ValueError("Content validation failed")
+        raise ValueError("Content failed validation constraints.")
 
     output_dir_env = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    output_path = pathlib.Path(output_dir_env) / "entry.txt"
+    primary_dir = pathlib.Path(output_dir_env)
+    primary_dir.mkdir(parents=True, exist_ok=True)
 
-    # Create directory if needed
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    primary_path = primary_dir / "entry.txt"
+    primary_path.write_text(content, encoding="utf-8")
 
-    # Write primary output
-    output_path.write_text(content, encoding="utf-8")
-
-    # Best-effort write to /output/entry.txt if different
-    if output_dir_env != "/output":
+    if primary_dir.resolve() != pathlib.Path("/output").resolve():
         try:
-            alt_path = pathlib.Path("/output/entry.txt")
-            alt_path.parent.mkdir(parents=True, exist_ok=True)
-            alt_path.write_text(content, encoding="utf-8")
+            fallback_dir = pathlib.Path("/output")
+            fallback_dir.mkdir(parents=True, exist_ok=True)
+            fallback_path = fallback_dir / "entry.txt"
+            fallback_path.write_text(content, encoding="utf-8")
         except Exception:
             pass
 
-    print(f"{output_path}")
-    print(f"{len(content)}")
+    print(str(primary_path))
+    print(len(content))
 
 
 if __name__ == "__main__":
